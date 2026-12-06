@@ -4,6 +4,15 @@ export default class GHLinksShortenerPlugin extends Plugin {
 	async onload() {
 		this.registerEvent(
 			this.app.workspace.on('editor-paste', (evt: ClipboardEvent, editor: Editor, view: MarkdownView) => {
+				// Another handler already took care of this paste.
+				if (evt.defaultPrevented) return;
+				// Pasting a URL over selected text should keep that text (Obsidian turns
+				// it into `[selected text](url)`), so leave it to the default handling.
+				if (editor.somethingSelected()) return;
+				// Pasting the destination of a link being typed, e.g. `[text](|`.
+				const cursor = editor.getCursor();
+				if (/\]\(<?$/.test(editor.getLine(cursor.line).slice(0, cursor.ch))) return;
+
 				const pastedText = evt.clipboardData?.getData('text/plain');
 				if (!pastedText) return;
 
