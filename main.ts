@@ -85,11 +85,18 @@ function formatGHLink(pastedText: string): string | null {
  *
  * Exclusions:
  * - We don't need to show hash values, so we don't parse for them.
+ * - Non-numeric issue/PR/discussion pages (issues/new, discussions/new, pull/{pr-id}.diff) and
+ *   organization pages (orgs/{org}/...) aren't refs, so they're left as-is.
  *
  * Notes:
  * - Cases 2-5 have the same parsing logic, but need to be formatted in different ways. Maybe we should move this comment to the formatGHLink function instead of here.
  */
 function parseDetails(pathname: URL['pathname']) {
+	// Organization pages (github.com/orgs/{org}/...) aren't repos.
+	if (pathname.startsWith('/orgs/')) {
+		return null;
+	}
+
 	// Check Case 1
 	let regex = /^\/([^/]+)\/([^/]+)\/?$/;
 	let match = regex.exec(pathname);
@@ -99,10 +106,13 @@ function parseDetails(pathname: URL['pathname']) {
 	}
 
 	// Check Case 2-5
-	regex = /^\/([^/]+)\/([^/]+)\/(issues|pull|discussions|commit|releases\/tag|compare)\/([^/]+)\/?$/;
+	// Issue, PR and discussion ids are numbers; skip pages like issues/new or pull/1.diff.
+	regex = /^\/([^/]+)\/([^/]+)\/(?:(issues|pull|discussions)\/(\d+)|(commit|releases\/tag|compare)\/([^/]+))\/?$/;
 	match = regex.exec(pathname);
 	if (match) {
-		const [, owner, repo, type, id] = match;
+		const [, owner, repo, numberedType, number, otherType, otherId] = match;
+		const type = numberedType ?? otherType;
+		const id = number ?? otherId;
 		return { owner, repo, type: type === 'releases/tag' ? 'release' : type, id };
 	}
 
